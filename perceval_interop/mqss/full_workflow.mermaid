@@ -1,0 +1,63 @@
+sequenceDiagram
+    autonumber
+    participant U as User Code
+    participant P as Perceval RemoteProcessor
+    participant S as MQSSSession
+    participant M as MQSS Server
+    participant Q as QDMI
+    participant R as Perceval RPC API
+
+    U->>S: MQSSSession(platform_name, token, base_url)
+    U->>S: build_remote_processor()
+    activate U
+
+    S->>M: get_resource_info(platform_name)
+    M->>Q: query device properties<br/>CUSTOM1 = processor/specs<br/>CUSTOM2 = perfs
+    Q->>R: GET /api/platforms/{name}/processor
+    R-->>Q: specs incl. specific_circuit/architecture + perfs
+    Q-->>M: serialized specs + perfs
+    M-->>S: resource info
+
+    S->>M: get_num_pending_jobs(platform_name)
+    M-->>S: waiting_jobs
+
+    S->>P: construct RemoteProcessor<br/>with rpc_handler
+    P->>S: fetch platform details through rpc_handler
+    S-->>P: specs + perfs + waiting_jobs + status
+    P->>P: initialize remote processor<br/>with remote platform data
+    S-->>U: ""
+    deactivate U
+
+    U->>P: create sampler job
+    P->>P: serialize experiment + command + params + max_shots
+    P->>S: create_job(payload)
+
+    S->>M: submit_job(CircuitJobRequest)<br/>format="perceval"<br/>circuits=[json.dumps(job_payload)]<br/>shots=N
+    M->>Q: create/set/submit QDMI job
+    Q->>R: POST /api/job
+    R-->>Q: {"job_id":"..."}
+    Q-->>M: submitted
+    M-->>S: mqss job id
+    S-->>P: remote job id
+
+    loop Poll status
+        P->>S: get_job_status(job_id)
+        S->>M: job_status(job_id, request)
+        M->>Q: check job
+        Q->>R: GET /api/job/status/{id}
+        R-->>Q: {"status":"WAITING|RUNNING|SUCCESS|..."}
+        Q-->>M: QDMI status
+        M-->>S: MQSS status
+        S-->>P: Perceval status
+    end
+
+    P->>S: get_job_results(job_id)
+    S->>M: wait_for_job_result(job_id, request)
+    M->>Q: wait + get results
+    Q->>R: GET /api/job/result/{id}
+    R-->>Q: {"results":"...", "job_context": ...}
+    Q-->>M: Perceval-compatible result payload
+    M-->>S: result.counts = {"results": ...} / {"results_list": ...}
+    S-->>P: {"results": json.dumps(serialized_payload)}
+    P->>P: deserialize + apply job_context mapping
+    P-->>U: final results

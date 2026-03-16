@@ -1,0 +1,24 @@
+flowchart LR
+    U["User Code"] --> S["MQSSSession<br/>platform_name + token + base_url"]
+    S --> P["Perceval RemoteProcessor"]
+
+    S -->|resource info,<br/>job submit/status/result| M["MQSS Server"]
+    M -->|device properties +<br/>job execution| Q["QDMI"]
+    Q -->|HTTP calls| R["Perceval RPC API"]
+    R --> W["Perceval Worker / Backend"]
+
+    Q -. exposes .-> D1["CUSTOM1: processor/specs<br/>including architecture"]
+    Q -. exposes .-> D2["CUSTOM2: current perfs"]
+
+    M -->|resource info response:<br/>specs + perfs + status| S
+    S -->|rpc_handler-backed init| P
+
+    classDef client fill:#eef6ff,stroke:#4a7,stroke-width:1px;
+    classDef server fill:#fff4e8,stroke:#c84,stroke-width:1px;
+    classDef meta fill:#f7f7f7,stroke:#666,stroke-width:1px;
+    classDef backend fill:#f3f0ff,stroke:#75c,stroke-width:1px;
+
+    class U,S,P client;
+    class M,Q,R server;
+    class D1,D2 meta;
+    class W backend;

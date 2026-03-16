@@ -21,6 +21,7 @@
 # SOFTWARE.
 
 from .abstract_converter import AGateConverter
+from .mqss import MQSSSession
 from .myqlm import MyQLMConverter, MyQLMHelper, MyQLMSession, QuandelaQPUHandler
 from .qiskit import QiskitConverter, StatevectorConverter, CircuitToGraphConverter
 from .cqasm import CQASMConverter
